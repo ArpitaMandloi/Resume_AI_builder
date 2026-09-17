@@ -1,20 +1,25 @@
 import ai from "../configs/ai.js";
 import Resume from "../models/Resume.js";
 
-
-//controller for enhancing a resume's professional summary
-//POST: /api/ai/enhance-pro-sum
+// Controller for enhancing a resume's professional summary
+// POST: /api/ai/enhance-pro-sum
 export const enhanceProfessionalSummary = async (req, res) => {
     try {
         const { userContent } = req.body;
 
-        if (!userContent) {
+        if (!userContent || !userContent.trim()) {
             return res.status(400).json({ message: "No content provided" });
         }
+
+        const model = process.env.OPENAI_MODEL || "gemini-3.6-flash";
         const response = await ai.chat.completions.create({
-            model: process.env.OPENAI_MODEL,
+            model,
             messages: [
-                { role: "system", content: "You are an expert in resume writing. Your task is to enhance the professional summary of a resume. The summary should be concise and compelling. You should also include any relevant skills and experiences that are not mentioned in the summary. Please ensure that the job description is no longer than 1-2 sentences. only return text no options or anything else." },
+                {
+                    role: "system",
+                    content:
+                        "You are an expert resume writer. Enhance the given professional summary to make it compelling, concise, and impactful (3-4 sentences). Emphasize strong accomplishments and skills. Return ONLY the enhanced summary text directly without explanations, introductory remarks, quotes, or markdown headers."
+                },
                 {
                     role: "user",
                     content: userContent,
@@ -22,31 +27,32 @@ export const enhanceProfessionalSummary = async (req, res) => {
             ],
         });
 
-        const enhancedContent = response.choices[0].message.content;
+        const enhancedContent = response.choices[0]?.message?.content?.trim() || "";
         return res.status(200).json({ enhancedContent });
     } catch (error) {
-        console.log(error);
+        console.error("Error in enhanceProfessionalSummary:", error.message);
         return res.status(400).json({ message: error.message });
     }
-}
+};
 
-// controller for enhancing a resume's job description
-//POST: /api/ai/enhance-job-desc
+// Controller for enhancing a resume's job description
+// POST: /api/ai/enhance-job-desc
 export const enhanceJobDescription = async (req, res) => {
     try {
         const { userContent } = req.body;
 
-        if (!userContent) {
+        if (!userContent || !userContent.trim()) {
             return res.status(400).json({ message: "No content provided" });
         }
 
+        const model = process.env.OPENAI_MODEL || "gemini-3.6-flash";
         const response = await ai.chat.completions.create({
-            model: process.env.OPENAI_MODEL,
+            model,
             messages: [
                 {
                     role: "system",
                     content:
-                        "You are an expert in resume writing. Enhance this job description so it becomes concise, impactful, and highlights measurable achievements. Return only the improved text—no bullet points, no explanation, no formatting."
+                        "You are an expert resume writer. Enhance this job description so it becomes concise, impactful, and highlights measurable achievements. Return ONLY the improved text directly without bullet points, introductory remarks, quotes, or markdown formatting."
                 },
                 {
                     role: "user",
@@ -55,100 +61,131 @@ export const enhanceJobDescription = async (req, res) => {
             ]
         });
 
-        // Corrected path ⬇
-        const enhancedContent = response.choices[0].message.content;
-
+        const enhancedContent = response.choices[0]?.message?.content?.trim() || "";
         return res.status(200).json({ enhancedContent });
-
     } catch (error) {
-        console.log(error);
+        console.error("Error in enhanceJobDescription:", error.message);
         return res.status(400).json({ message: error.message });
     }
 };
 
-
-// controller for uploading a resume to the database
-//POST: /api/ai/upload-resume
+// Controller for uploading and extracting a resume
+// POST: /api/ai/upload-resume
 export const uploadResume = async (req, res) => {
     try {
         const { resumeText, title } = req.body;
         const userId = req.userId;
 
-        if (!resumeText) {
+        if (!resumeText || !resumeText.trim()) {
             return res.status(400).json({ message: "No content provided" });
         }
 
-        const systemPrompt = 'Your are an expert AI Agent to extract data from resume.'
+        const systemPrompt = "You are an expert AI agent that extracts structured resume data into pure JSON format.";
         const userPrompt = `
-            extract data from this resume: ${resumeText}
+Extract data from this resume:
+"""
+${resumeText}
+"""
 
-            Provide data in the following JSON format with no additional text before or after: 
-            {
-                professional_summary: {
-                    type: String,
-                    default: ""
-                },
-                skills: {
-                    type: [{type: String}],
-                },
-                personal_info: {
-                    image: {type: String, default: ""},
-                    full_name: {type: String, default: ""},
-                    profession: {type: String, default: ""},
-                    email: {type: String, default: ""},
-                    phone: {type: String, default: ""},
-                    location: {type: String, default: ""},
-                    linkedin: {type: String, default: ""},
-                    website: {type: String, default: ""}
-                },
-                experience: [
-                    {
-                        company: {type: String},
-                        position: {type: String},
-                        start_date: {type: String},
-                        end_date: {type: String},
-                        description: {type: String},
-                        is_current: {type: Boolean}
-                    }
-                ],
-                project: [
-                    {
-                        name: {type: String},
-                        type: {type: String},
-                        description: {type: String}
-                    }
-                ],
-                education: [
-                    {
-                        institution: {type: String},
-                        degree: {type: String},
-                        field: {type: String},
-                        graduation_date: {type: String},
-                        gpa: {type: String}
-                    }
-                ]
-            }
-        `;
+Provide data in valid JSON matching this exact JSON structure with realistic values extracted from the text (use empty strings or empty arrays if not present):
+{
+    "professional_summary": "Extracted professional summary here...",
+    "skills": ["JavaScript", "React", "Node.js"],
+    "personal_info": {
+        "full_name": "Full Name",
+        "profession": "Software Engineer",
+        "email": "example@email.com",
+        "phone": "+1234567890",
+        "location": "City, Country",
+        "linkedin": "https://linkedin.com/in/...",
+        "website": "https://..."
+    },
+    "experience": [
+        {
+            "company": "Company Name",
+            "position": "Job Title",
+            "start_date": "YYYY-MM",
+            "end_date": "YYYY-MM",
+            "description": "Responsibilities and achievements",
+            "is_current": false
+        }
+    ],
+    "project": [
+        {
+            "name": "Project Name",
+            "type": "Web Application",
+            "description": "Brief description of the project",
+            "link": ""
+        }
+    ],
+    "education": [
+        {
+            "institution": "University or College Name",
+            "degree": "Degree Title",
+            "field": "Field of Study",
+            "graduation_date": "YYYY",
+            "gpa": ""
+        }
+    ]
+}
+`;
 
+        const model = process.env.OPENAI_MODEL || "gemini-3.6-flash";
         const response = await ai.chat.completions.create({
-            model: process.env.OPENAI_MODEL,
+            model,
             messages: [
                 { role: "system", content: systemPrompt },
-                {
-                    role: "user",
-                    content: userPrompt,
-                },
+                { role: "user", content: userPrompt },
             ],
-            response_format: { type: 'json_object' },
+            response_format: { type: "json_object" },
         });
 
-        const extractedData = response.choices[0].message.content;
-        const parsedData = JSON.parse(extractedData);
+        const rawContent = response.choices[0]?.message?.content || "{}";
+        const cleanedContent = rawContent.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+        const parsedData = JSON.parse(cleanedContent);
 
-        const newResume = await Resume.create({ userId, title, ...parsedData });
+        const safeResumeData = {
+            userId,
+            title: title || "Uploaded Resume",
+            professional_summary: typeof parsedData.professional_summary === "string" ? parsedData.professional_summary : "",
+            skills: Array.isArray(parsedData.skills) ? parsedData.skills.filter(s => typeof s === "string") : [],
+            personal_info: {
+                image: "",
+                full_name: parsedData.personal_info?.full_name || "",
+                profession: parsedData.personal_info?.profession || "",
+                email: parsedData.personal_info?.email || "",
+                phone: parsedData.personal_info?.phone || "",
+                location: parsedData.personal_info?.location || "",
+                linkedin: parsedData.personal_info?.linkedin || "",
+                website: parsedData.personal_info?.website || ""
+            },
+            experience: Array.isArray(parsedData.experience) ? parsedData.experience.map(exp => ({
+                company: exp.company || "",
+                position: exp.position || "",
+                start_date: exp.start_date || "",
+                end_date: exp.end_date || "",
+                description: exp.description || "",
+                is_current: Boolean(exp.is_current)
+            })) : [],
+            project: Array.isArray(parsedData.project) ? parsedData.project.map(p => ({
+                name: p.name || "",
+                type: p.type || "",
+                description: p.description || "",
+                link: p.link || ""
+            })) : [],
+            education: Array.isArray(parsedData.education) ? parsedData.education.map(edu => ({
+                institution: edu.institution || "",
+                degree: edu.degree || "",
+                field: edu.field || "",
+                graduation_date: edu.graduation_date || "",
+                gpa: edu.gpa || ""
+            })) : []
+        };
 
+        const newResume = await Resume.create(safeResumeData);
         return res.json({ resumeId: newResume._id });
     } catch (error) {
+        console.error("Error in uploadResume:", error.message);
         return res.status(400).json({ message: error.message });
     }
-}
+};

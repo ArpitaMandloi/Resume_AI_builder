@@ -47,50 +47,51 @@ export const registerUser=async(req,res)=>{
 
 export const loginUser=async(req,res)=>{
    try {
-     const{email,password}=req.body;
-    
-   //check if user already exists
-   const user=await User.findOne({email})
-   if(!user){
-     return res.status(400).json({message:"Invalid email or password"})
-   }
+     const { email, password } = req.body;
 
-   //check if password is correct
-    if(!user.comparePassword(password)){
-      return res.status(400).json({message:'Invalid email or password'})
-   }
-
-   //return success message 
-   const token=generateToken(user._id)
-   user.password=undefined;
-
-   return res.status(200).json({message:"Login successfully" , token, user})
-
-   } catch (error) {
-      return res.status(400).json({message:error.message})
-   }
-}
-
-//controller for getting user by id
-//Get: /api/user/data
-export const getUserById=async(req,res)=>{
-   try {
-     const userId=res.userId;
-     
-     //check if use exist 
-     const user=await User.findById(userId)
-     if(!user){
-        return res.status(404).json({message:'User not found'})
+     // Check if user exists
+     const user = await User.findOne({ email });
+     if (!user) {
+       return res.status(400).json({ message: "Invalid email or password" });
      }
-   
-    //return user 
-    user.password=undefined;
-    return res.status(201).json({user})
+
+     // Check if password is correct
+     const isMatch = await user.comparePassword(password);
+     if (!isMatch) {
+       return res.status(400).json({ message: "Invalid email or password" });
+     }
+
+     // Return success message 
+     const token = generateToken(user._id);
+     user.password = undefined;
+
+     return res.status(200).json({ message: "Login successfully", token, user });
 
    } catch (error) {
-      return res.status(400).json({message:error.message})
+      return res.status(400).json({ message: error.message });
    }
-}
+};
+
+// Controller for getting user by id
+// GET: /api/users/data
+export const getUserById = async (req, res) => {
+   try {
+     const userId = req.userId;
+
+     // Check if user exists 
+     const user = await User.findById(userId);
+     if (!user) {
+        return res.status(404).json({ message: "User not found" });
+     }
+
+     // Return user 
+     user.password = undefined;
+     return res.status(200).json({ user });
+
+   } catch (error) {
+      return res.status(400).json({ message: error.message });
+   }
+};
 
 //controller for getting user resume
 //GET: /api/users/resumes

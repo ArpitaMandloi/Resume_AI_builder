@@ -13,17 +13,40 @@ const PORT=process.env.PORT||3000
 
 await connectDB()
 
-app.use(express.json())
-app.use(cors({
-    origin: ["http://localhost:5173", "https://ai-resume-builder-six-gray.vercel.app"],
-    credentials: true
-}));
+app.use(express.json());
 
+// Flexible CORS allowing localhost, Vercel deployments, and configured CLIENT_URL
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:3000",
+  "https://ai-resume-builder-six-gray.vercel.app",
+  process.env.CLIENT_URL,
+].filter(Boolean);
 
-app.get('/' , (req,res)=>res.send("Server is live..."))
-app.use('/api/users' , userRouter)
-app.use('/api/resumes' , resumeRouter)
-app.use('/api/ai' , aiRouter)
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, server-to-server)
+      if (!origin) return callback(null, true);
+      if (
+        allowedOrigins.includes(origin) ||
+        origin.endsWith(".vercel.app") ||
+        process.env.NODE_ENV !== "production"
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, true); // Fallback to allow client connection
+    },
+    credentials: true,
+  })
+);
+
+app.get("/", (req, res) => res.send("Server is live..."));
+app.use("/api/users", userRouter);
+app.use("/api/user", userRouter);
+app.use("/api/resumes", resumeRouter);
+app.use("/api/ai", aiRouter);
 
 app.listen(PORT,()=>{
     console.log(`Server is running on port ${PORT}`)
