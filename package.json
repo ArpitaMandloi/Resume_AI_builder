@@ -2,8 +2,10 @@
   "name": "resume-ai-builder",
   "version": "1.0.0",
   "private": true,
+  "workspaces": [
+    "client"
+  ],
   "scripts": {
-    "install": "npm --prefix client install",
     "build": "npm --prefix client run build"
   }
 }
