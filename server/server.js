@@ -1,13 +1,19 @@
 import express from "express";
 import cors from "cors";
-import "dotenv/config"
+import "dotenv/config";
+import path from "path";
+import { fileURLToPath } from "url";
+import fs from "fs";
 import connectDB from "./configs/db.js";
 import userRouter from "./routes/userRoutes.js";
 import resumeRouter from "./routes/resumeRoutes.js";
 import aiRouter from "./routes/aiRoutes.js";
 
-const app=express();
-const PORT=process.env.PORT||3000 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = process.env.PORT || 3000; 
 
 //Databse connection
 
@@ -42,11 +48,22 @@ app.use(
   })
 );
 
-app.get("/", (req, res) => res.send("Server is live..."));
+app.use("/api/health", (req, res) => res.send("Server is live..."));
 app.use("/api/users", userRouter);
 app.use("/api/user", userRouter);
 app.use("/api/resumes", resumeRouter);
 app.use("/api/ai", aiRouter);
+
+// Serve frontend build if dist folder is present
+const distPath = path.join(__dirname, "dist");
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.use((req, res) => {
+    res.sendFile(path.join(distPath, "index.html"));
+  });
+} else {
+  app.get("/", (req, res) => res.send("Server is live..."));
+}
 
 app.listen(PORT,()=>{
     console.log(`Server is running on port ${PORT}`)
